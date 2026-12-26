@@ -1,7 +1,11 @@
 
 import { useState } from 'react'
+import ReconditionedDetail from './pages/ReconditionedDetail'
+import ReconditionedList from './pages/ReconditionedList'
+import { useHashRoute } from './useHashRoute'
 
 function App() {
+  const route = useHashRoute()
   const [isLogin, setIsLogin] = useState(false)
   const [isAuthenticated, setIsAuthenticated] = useState(
     Boolean(localStorage.getItem('token'))
@@ -80,12 +84,15 @@ function App() {
   const inputStyle =
     'w-full rounded-lg border border-gray-300 px-4 py-3 text-gray-800 outline-none transition focus:border-orange-600 focus:ring-2 focus:ring-orange-100'
 
+  // "reconditioned/3" -> page "reconditioned", bikeId "3"
+  const [page, bikeId] = route.split('/')
+
   if (isAuthenticated) {
     return (
       <main className="min-h-screen bg-gray-100">
         <header className="flex items-center justify-between bg-gray-950 px-6 py-5 text-white shadow-lg md:px-12">
           <h1 className="text-xl font-bold tracking-wide">
-            MOTORCYCLE SHOWROOM
+            <a href="#/">MOTORCYCLE SHOWROOM</a>
           </h1>
           <button
             onClick={handleLogout}
@@ -95,6 +102,12 @@ function App() {
           </button>
         </header>
 
+        {page === 'reconditioned' && !bikeId && <ReconditionedList />}
+        {page === 'reconditioned' && bikeId && (
+          <ReconditionedDetail key={bikeId} id={bikeId} />
+        )}
+
+        {page !== 'reconditioned' && (
         <div className="mx-auto max-w-6xl px-6 py-12">
           <section className="mb-10 rounded-2xl bg-gray-900 p-8 text-white md:p-12">
             <p className="mb-3 font-semibold uppercase tracking-widest text-orange-400">
@@ -120,7 +133,8 @@ function App() {
               },
               {
                 title: 'Reconditioned Motorcycles',
-                description: 'Browse inspected second-hand motorcycles of different brands.'
+                description: 'Browse second-hand motorcycles of different brands.',
+                href: '#/reconditioned'
               },
               {
                 title: 'Motorcycle Valuation',
@@ -131,9 +145,10 @@ function App() {
                 description: 'View and manage your account information.'
               }
             ].map((item) => (
-              <div
+              <a
                 key={item.title}
-                className="rounded-xl border border-gray-200 bg-white p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
+                href={item.href}
+                className="block rounded-xl border border-gray-200 bg-white p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
               >
                 <h3 className="mb-3 text-xl font-bold text-gray-900">
                   {item.title}
@@ -141,10 +156,14 @@ function App() {
                 <p className="leading-relaxed text-gray-600">
                   {item.description}
                 </p>
-              </div>
+                <p className="mt-4 text-sm font-semibold text-orange-700">
+                  {item.href ? 'Browse motorcycles →' : 'Coming soon'}
+                </p>
+              </a>
             ))}
           </section>
         </div>
+        )}
       </main>
     )
   }
