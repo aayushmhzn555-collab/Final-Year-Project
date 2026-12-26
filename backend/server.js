@@ -6,6 +6,7 @@ require("dotenv").config();
 const db = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const motorcycleRoutes = require("./routes/motorcycleRoutes");
+const inventoryRoutes = require("./routes/inventoryRoutes");
 
 const app = express();
 
@@ -16,6 +17,7 @@ app.use(express.json());
 // API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/motorcycles", motorcycleRoutes);
+app.use("/api/inventory", inventoryRoutes);
 
 // Test API route
 app.get("/", (req, res) => {
