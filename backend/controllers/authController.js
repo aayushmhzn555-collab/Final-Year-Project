@@ -87,10 +87,11 @@ const register = async (req, res) => {
 };
 
 
-// CUSTOMER LOGIN
+// LOGIN for every role. The login page also sends the role that was chosen:
+// Customer, Mechanic or Admin.
 const login = async (req, res) => {
     try {
-        const { email, password } = req.body;
+        const { email, password, role } = req.body;
 
         // Validate required fields
         if (!email || !password) {
@@ -135,6 +136,16 @@ const login = async (req, res) => {
         if (!passwordMatch) {
             return res.status(401).json({
                 message: "Invalid email or password."
+            });
+        }
+
+        // The real role comes from the database. The chosen one can only be
+        // refused here, so choosing "Admin" never makes anyone an admin.
+        // This is checked after the password, so a stranger cannot use it to
+        // find out which emails belong to staff.
+        if (role && role !== user.role_name) {
+            return res.status(403).json({
+                message: `This is not the right login for your account. Choose ${user.role_name}.`
             });
         }
 

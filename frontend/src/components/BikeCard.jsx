@@ -1,30 +1,54 @@
-import { formatKm, formatPrice } from '../format'
-import BikeIllustration from './BikeIllustration'
-import StatusBadge from './StatusBadge'
+import { conditionLabel, formatAge, formatKm, formatPrice, getBikeName } from '../format'
+import BikePhoto from './BikePhoto'
+
+// One listing in the marketplace
 function BikeCard({ bike }) {
+  const score = bike.condition_score && Math.round(bike.condition_score)
+  const facts = [formatKm(bike.mileage_km), bike.engine_cc && `${bike.engine_cc} cc`, bike.color]
+
   return (
-    <a
-      href={`#/reconditioned/${bike.motorcycle_id}`}
-      className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
-    >
-      <div className="relative bg-gray-200 px-8 pb-4 pt-10">
-        <BikeIllustration color={bike.color} className="w-full" />
-        <div className="absolute right-3 top-3">
-          <StatusBadge status={bike.status} />
+    <article className="relative flex flex-col border-b border-line bg-white sm:flex-row">
+      <div className="relative shrink-0 sm:w-[300px]">
+        <BikePhoto fileName={bike.cover_photo} alt="" className="h-52 w-full" />
+        {bike.status === 'reserved' && (
+          <span className="absolute top-3 left-0 bg-ink px-3 py-0.5 text-sm font-semibold text-white">
+            Reserved
+          </span>
+        )}
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 px-5 py-4">
+        <div className="flex flex-wrap justify-between gap-x-4">
+          <h2 className="text-[21px] leading-tight font-semibold">
+            {/* after:inset-0 stretches the link over the whole card */}
+            <a
+              href={`#/reconditioned/${bike.motorcycle_id}`}
+              className="after:absolute after:inset-0 hover:text-rust hover:underline"
+            >
+              {getBikeName(bike)}, {bike.manufacture_year}
+            </a>
+          </h2>
+          <p className="text-[23px] leading-tight font-bold whitespace-nowrap text-rust">
+            {formatPrice(bike.price_npr)}
+          </p>
+        </div>
+
+        <p className="font-medium">{facts.filter(Boolean).join(' | ')}</p>
+        <p className="line-clamp-2 text-muted">{bike.description}</p>
+
+        <div className="mt-auto flex flex-wrap justify-between gap-x-4 pt-2 text-[15px]">
+          {score ? (
+            <span className="font-semibold text-good">
+              Inspected: {score}/100, {conditionLabel(score).toLowerCase()}
+            </span>
+          ) : (
+            <span className="text-muted">Not inspected yet</span>
+          )}
+          <span className="text-muted">{formatAge(bike.created_at)}</span>
         </div>
       </div>
-      <div className="flex flex-1 flex-col p-5">
-        <p className="text-sm font-semibold text-orange-700">{bike.brand_name}</p>
-        <h3 className="text-xl font-bold text-gray-900">{bike.model_name}</h3>
-        <p className="mb-5 mt-2 text-sm text-gray-600">
-          {bike.manufacture_year} · {formatKm(bike.mileage_km)}
-          {bike.engine_cc && ` · ${bike.engine_cc} cc`}
-        </p>
-        <p className="mt-auto text-2xl font-bold text-gray-900">
-          {formatPrice(bike.price_npr)}
-        </p>
-      </div>
-    </a>
+    </article>
   )
 }
+
 export default BikeCard

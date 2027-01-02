@@ -17,3 +17,7 @@ build/
 # System files
 .DS_Store
 Thumbs.db
+
+# Uploaded bike photos. The sample ones are part of the project.
+backend/uploads/*
+!backend/uploads/demo/

@@ -1,4 +1,6 @@
 const db = require("../config/db");
+const { findPhotos } = require("./photoController");
+const { isReadyForSale } = require("./workshopController");
 
 const SHOWROOM_TYPES = ["new", "reconditioned"];
 const STATUSES = ["in_inspection", "in_repair", "available", "reserved", "sold"];
@@ -8,7 +10,13 @@ const PUBLIC_COLUMNS = `
     m.motorcycle_id, m.showroom_type, m.status,
     b.brand_id, b.brand_name, mo.model_id, mo.model_name, mo.engine_cc,
     m.manufacture_year, m.color, m.mileage_km, m.price_npr,
-    m.registration_number, m.description, m.created_at, m.updated_at
+    m.registration_number, m.description, m.created_at, m.updated_at,
+    (SELECT i.condition_score FROM inspections i
+     WHERE i.motorcycle_id = m.motorcycle_id AND i.inspection_type = 'final'
+     ORDER BY i.inspection_id DESC LIMIT 1) AS condition_score,
+    (SELECT p.file_name FROM motorcycle_photos p
+     WHERE p.motorcycle_id = m.motorcycle_id
+     ORDER BY p.view LIMIT 1) AS cover_photo
 `;
 
 const FROM_JOINS = `
@@ -96,6 +104,33 @@ const validateMotorcycle = async (body) => {
     };
 };
 
+// A used bike in the workshop can only leave it after a passed final inspection.
+// Returns an error message, or null when the status change is allowed.
+const checkLeavingWorkshop = async (id, newStatus) => {
+    const workshopStatuses = ["in_inspection", "in_repair"];
+
+    if (workshopStatuses.includes(newStatus)) {
+        return null;
+    }
+
+    const [bikes] = await db.promise().execute(
+        "SELECT showroom_type, status FROM motorcycles WHERE motorcycle_id = ?",
+        [id]
+    );
+    const bike = bikes[0];
+
+    if (
+        bike &&
+        bike.showroom_type === "reconditioned" &&
+        workshopStatuses.includes(bike.status) &&
+        !(await isReadyForSale(id))
+    ) {
+        return "This motorcycle needs a passed final inspection first.";
+    }
+
+    return null;
+};
+
 // Shared error handler for database errors
 const handleDbError = (res, error, action) => {
     if (error.code === "ER_DUP_ENTRY") {
@@ -157,7 +192,7 @@ const getMotorcycleById = async (req, res) => {
             return res.status(404).json({ message: "Motorcycle not found." });
         }
 
-        return res.status(200).json(rows[0]);
+        return res.status(200).json({ ...rows[0], photos: await findPhotos(id) });
     } catch (error) {
         return handleDbError(res, error, "retrieving the motorcycle");
     }
@@ -209,6 +244,16 @@ const createMotorcycle = async (req, res) => {
             return res.status(400).json({ message: errors.join(" ") });
         }
 
+        // Used bikes always start with an inspection
+        if (data.showroom_type === "reconditioned") {
+            if (req.body.status && req.body.status !== "in_inspection") {
+                return res.status(400).json({
+                    message: "A reconditioned motorcycle must start as in_inspection."
+                });
+            }
+            data.status = "in_inspection";
+        }
+
         const [result] = await db.promise().execute(
             `INSERT INTO motorcycles
              (model_id, showroom_type, manufacture_year, color, mileage_km,
@@ -244,6 +289,11 @@ const updateMotorcycle = async (req, res) => {
 
         if (errors.length > 0) {
             return res.status(400).json({ message: errors.join(" ") });
+        }
+
+        const blocked = await checkLeavingWorkshop(id, data.status);
+        if (blocked) {
+            return res.status(409).json({ message: blocked });
         }
 
         const [result] = await db.promise().execute(
@@ -284,6 +334,11 @@ const updateMotorcycleStatus = async (req, res) => {
             return res.status(400).json({
                 message: `status must be one of: ${STATUSES.join(", ")}.`
             });
+        }
+
+        const blocked = await checkLeavingWorkshop(id, status);
+        if (blocked) {
+            return res.status(409).json({ message: blocked });
         }
 
         const [result] = await db.promise().execute(

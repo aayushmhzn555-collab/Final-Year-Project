@@ -1,1 +1,15 @@
 @import "tailwindcss";
+
+/* Font and colours of the marketplace and the workshop */
+@theme {
+  --font-shop: Mukta, sans-serif;
+  --color-shop: #f1f2f4;
+  --color-ink: #1b2026;
+  --color-muted: #59626d;
+  --color-line: #dcdfe3;
+  --color-edge: #aab1b9;
+  --color-rust: #b93a0a;
+  --color-rust-dark: #962d06;
+  --color-good: #0b6552;
+  --color-bad: #a31515;
+}
