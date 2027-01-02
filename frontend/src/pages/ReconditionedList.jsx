@@ -1,128 +1,138 @@
 import { useEffect, useState } from 'react'
 import { getReconditionedBikes } from '../api'
+import { filterBikes, NO_FILTERS } from '../bikeFilters'
 import BikeCard from '../components/BikeCard'
 import ErrorMessage from '../components/ErrorMessage'
+import FilterPanel from '../components/FilterPanel'
+import { secondaryButton } from '../styles'
+
 // The API already returns the newest listings first, so "newest" needs no sort.
 const SORTERS = {
-  priceLow: (a, b) => Number(a.price_npr) - Number(b.price_npr),
-  priceHigh: (a, b) => Number(b.price_npr) - Number(a.price_npr),
-  mileage: (a, b) => a.mileage_km - b.mileage_km
+  priceLow: (a, b) => a.price_npr - b.price_npr,
+  priceHigh: (a, b) => b.price_npr - a.price_npr,
+  condition: (a, b) => b.condition_score - a.condition_score,
+  distance: (a, b) => a.mileage_km - b.mileage_km
 }
-const fieldStyle =
-  'w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 outline-none transition focus:border-orange-600 focus:ring-2 focus:ring-orange-200'
+
+// Kept outside the page, so the filters are still there when a buyer comes
+// back from looking at a bike.
+let lastFilters = NO_FILTERS
+
 function ReconditionedList() {
   const [bikes, setBikes] = useState(null)
   const [error, setError] = useState('')
-  const [search, setSearch] = useState('')
-  const [brand, setBrand] = useState('')
+  const [filters, setFilters] = useState(lastFilters)
   const [sort, setSort] = useState('newest')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+
   useEffect(() => {
     getReconditionedBikes()
       .then(setBikes)
       .catch((err) => setError(err.message))
   }, [])
-  const allBikes = bikes || []
-  const brands = [...new Set(allBikes.map((bike) => bike.brand_name))].sort()
-  const visibleBikes = allBikes.filter((bike) => {
-    const name = `${bike.brand_name} ${bike.model_name}`.toLowerCase()
-    return (
-      name.includes(search.trim().toLowerCase()) &&
-      (!brand || bike.brand_name === brand)
-    )
-  })
-  if (SORTERS[sort]) {
-    visibleBikes.sort(SORTERS[sort])
+
+  const changeFilters = (changes) => {
+    lastFilters = { ...filters, ...changes }
+    setFilters(lastFilters)
   }
-  const clearFilters = () => {
-    setSearch('')
-    setBrand('')
-  }
+  const clearFilters = () => changeFilters(NO_FILTERS)
+
+  const visibleBikes = filterBikes(bikes || [], filters)
+  if (SORTERS[sort]) visibleBikes.sort(SORTERS[sort])
+
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10">
-      <a href="#/" className="font-semibold text-orange-700 hover:underline">
-        ← Dashboard
-      </a>
-      <h2 className="mt-4 text-3xl font-bold text-gray-900">
-        Reconditioned Motorcycles
-      </h2>
-      <p className="mb-8 mt-2 text-gray-600">
-        Second-hand motorcycles from different brands, ready for their next owner.
-      </p>
-      {error && <ErrorMessage message={error} />}
-      {!error && !bikes && (
-        <p role="status" className="py-16 text-center text-gray-600">
-          Loading motorcycles...
-        </p>
-      )}
-      {bikes && bikes.length === 0 && (
-        <p className="rounded-xl bg-white p-10 text-center text-gray-600">
-          No reconditioned motorcycles are for sale right now.
-        </p>
-      )}
-      {bikes && bikes.length > 0 && (
-        <>
-          <div className="mb-6 grid gap-4 sm:grid-cols-3">
-            <label className="text-sm font-semibold text-gray-700">
-              <span className="mb-2 block">Search</span>
-              <input
-                type="search"
-                className={fieldStyle}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Brand or model"
-              />
-            </label>
-            <label className="text-sm font-semibold text-gray-700">
-              <span className="mb-2 block">Brand</span>
-              <select
-                className={fieldStyle}
-                value={brand}
-                onChange={(event) => setBrand(event.target.value)}
-              >
-                <option value="">All brands</option>
-                {brands.map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm font-semibold text-gray-700">
-              <span className="mb-2 block">Sort by</span>
-              <select
-                className={fieldStyle}
-                value={sort}
-                onChange={(event) => setSort(event.target.value)}
-              >
-                <option value="newest">Newest listing</option>
-                <option value="priceLow">Price: low to high</option>
-                <option value="priceHigh">Price: high to low</option>
-                <option value="mileage">Lowest mileage</option>
-              </select>
-            </label>
-          </div>
-          <p role="status" className="mb-4 text-sm text-gray-600">
-            Showing {visibleBikes.length} of {bikes.length}
-          </p>
-          {visibleBikes.length === 0 ? (
-            <div className="rounded-xl bg-white p-10 text-center text-gray-600">
-              <p>No motorcycles match your search.</p>
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="mt-3 font-bold text-orange-700 hover:underline"
-              >
-                Clear filters
-              </button>
-            </div>
-          ) : (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="font-shop text-ink">
+      <div className="bg-ink">
+        <div className="mx-auto max-w-[1200px] px-5 py-4">
+          <input
+            type="search"
+            aria-label="Search bikes"
+            value={filters.search}
+            onChange={(event) => changeFilters({ search: event.target.value })}
+            placeholder="Search brand or model, like Pulsar or R15"
+            className="h-[50px] w-full rounded bg-white px-4 text-[17px]"
+          />
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-[1200px] px-5 pt-5 pb-12">
+        <h1 className="mb-4 text-[27px] leading-tight font-bold">Used bikes for sale</h1>
+
+        {error && <ErrorMessage message={error} />}
+        {!error && !bikes && (
+          <p role="status" className="py-16 text-center text-muted">Loading motorcycles...</p>
+        )}
+        {bikes?.length === 0 && (
+          <p className="bg-white p-10 text-center text-muted">No used bikes are for sale right now.</p>
+        )}
+
+        {bikes?.length > 0 && (
+          <div className="items-start gap-5 lg:grid lg:grid-cols-[250px_minmax(0,1fr)]">
+            <aside aria-label="Filters" className="mb-3 bg-white px-4.5 py-2 lg:mb-0">
+              <div className="flex min-h-12 items-center justify-between">
+                <button
+                  type="button"
+                  aria-expanded={filtersOpen}
+                  onClick={() => setFiltersOpen(!filtersOpen)}
+                  className="min-h-11 cursor-pointer text-lg font-bold lg:hidden"
+                >
+                  {filtersOpen ? 'Hide filters' : 'Show filters'}
+                </button>
+                <strong className="hidden text-lg lg:block">Filters</strong>
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="min-h-11 cursor-pointer font-semibold text-rust hover:underline"
+                >
+                  Clear all
+                </button>
+              </div>
+              <div className={filtersOpen ? '' : 'hidden lg:block'}>
+                <FilterPanel bikes={bikes} filters={filters} onChange={changeFilters} />
+              </div>
+            </aside>
+
+            <section aria-label="Bikes">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-white px-5 py-2.5">
+                <p role="status">
+                  <strong>
+                    {visibleBikes.length} {visibleBikes.length === 1 ? 'bike' : 'bikes'}
+                  </strong>{' '}
+                  found
+                </p>
+                <label className="flex items-center gap-2.5">
+                  Sort by
+                  <select
+                    value={sort}
+                    onChange={(event) => setSort(event.target.value)}
+                    className="h-11 rounded border border-edge bg-white px-2.5"
+                  >
+                    <option value="newest">Newest first</option>
+                    <option value="priceLow">Price: low to high</option>
+                    <option value="priceHigh">Price: high to low</option>
+                    <option value="condition">Best condition</option>
+                    <option value="distance">Least distance</option>
+                  </select>
+                </label>
+              </div>
+
               {visibleBikes.map((bike) => (
                 <BikeCard key={bike.motorcycle_id} bike={bike} />
               ))}
-            </div>
-          )}
-        </>
-      )}
+              {visibleBikes.length === 0 && (
+                <div className="bg-white p-10 text-center">
+                  <p className="mb-4">No bikes match your search.</p>
+                  <button type="button" onClick={clearFilters} className={secondaryButton}>
+                    Clear filters
+                  </button>
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
+
 export default ReconditionedList
